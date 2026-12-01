@@ -152,3 +152,7 @@ export const rotaInicial = (pode) => {
   const aba = CATALOGO_ABAS.find((a) => pode(a.chave, a.chave === "dashboard"));
   return aba ? aba.rota : null;
 };
+
+// Fora do catálogo de abas: personalizado sem esta chave só vê as lojas
+// autorizadas (e as manutenções delas). Mesma chave do backend.
+export const ACESSO_TODAS_LOJAS = "lojas.todas";

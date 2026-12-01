@@ -5,6 +5,7 @@ import api from "../services/api";
 import {
   CATALOGO_ABAS,
   PERMISSOES_PADRAO_POR_ROLE,
+  ACESSO_TODAS_LOJAS,
   chavesFilhas,
 } from "../utils/permissoes";
 
@@ -126,7 +127,14 @@ export function UsuarioForm() {
   };
 
   const marcarTudo = () =>
-    setPermissoes(CATALOGO_ABAS.flatMap((aba) => [aba.chave, ...chavesFilhas(aba)]));
+    setPermissoes([
+      ...CATALOGO_ABAS.flatMap((aba) => [aba.chave, ...chavesFilhas(aba)]),
+      // "Marcar tudo" é das abas: não mexe no acesso às lojas
+      ...(formData.permissoes.includes(ACESSO_TODAS_LOJAS) ? [ACESSO_TODAS_LOJAS] : []),
+    ]);
+
+  const usaPersonalizadoAgora = formData.role !== "ADMIN" && formData.personalizado;
+  const todasLojas = formData.permissoes.includes(ACESSO_TODAS_LOJAS);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -172,7 +180,7 @@ export function UsuarioForm() {
         telefone: formData.telefone,
         role: formData.role,
         lojasPermitidas:
-          formData.role === "FUNCIONARIO" ? formData.lojasPermitidas : [],
+          formData.role === "FUNCIONARIO" || usaPersonalizado ? formData.lojasPermitidas : [],
         // null = volta ao acesso padrão do perfil
         permissoes: usaPersonalizado ? formData.permissoes : null,
       };
@@ -356,13 +364,46 @@ export function UsuarioForm() {
               </div>
             </div>
 
-            {/* Lojas Permitidas (apenas para Funcionários) */}
-            {formData.role === "FUNCIONARIO" && (
+            {/* Lojas Permitidas (funcionários e usuários personalizados) */}
+            {(formData.role === "FUNCIONARIO" || usaPersonalizadoAgora) && (
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 mb-4">
                   Lojas Autorizadas
                 </h2>
 
+                {usaPersonalizadoAgora && (
+                  <>
+                    <label
+                      className={`mb-3 flex items-start gap-3 rounded-lg border p-3 cursor-pointer ${
+                        todasLojas ? "border-primary bg-primary/5" : "border-gray-300"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={todasLojas}
+                        onChange={() => handlePermissaoChange(ACESSO_TODAS_LOJAS)}
+                        className="mt-1 h-4 w-4"
+                      />
+                      <span>
+                        <span className="block font-medium text-gray-900">
+                          🏬 Acesso a todas as lojas
+                        </span>
+                        <span className="block text-sm text-gray-500">
+                          Sem esta opção, o usuário vê só as lojas marcadas abaixo e as
+                          manutenções delas.
+                        </span>
+                      </span>
+                    </label>
+                    {!todasLojas && formData.lojasPermitidas.length === 0 && (
+                      <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">
+                        ⚠️ Nenhuma loja marcada: o usuário não verá lojas nem manutenções
+                        (só as que forem atribuídas a ele).
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {!(usaPersonalizadoAgora && todasLojas) && (
                 <div className="space-y-2 max-h-64 overflow-y-auto border border-gray-300 rounded-lg p-4">
                   {lojas.map((loja) => (
                     <label
@@ -383,7 +424,9 @@ export function UsuarioForm() {
                   ))}
                 </div>
 
-                {formData.lojasPermitidas.length > 0 && (
+                )}
+
+                {!(usaPersonalizadoAgora && todasLojas) && formData.lojasPermitidas.length > 0 && (
                   <p className="mt-2 text-sm text-gray-600">
                     {formData.lojasPermitidas.length} loja(s) selecionada(s)
                   </p>
