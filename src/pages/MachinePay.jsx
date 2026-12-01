@@ -1261,7 +1261,13 @@ function ExtratoVendas({ maquina, verValores, podeDevolver, isAdmin }) {
     dataFim: consulta.fim,
     _v: consulta.versao || undefined,
   });
-  const vendas = dados?.vendas || [];
+  const todasVendas = dados?.vendas || [];
+  const [soEstornos, setSoEstornos] = useState(false);
+  const ehEstorno = (v) => Boolean(v.estornado ?? v.devolvido);
+  const estornos = todasVendas.filter(ehEstorno);
+  const aprovadas = todasVendas.filter((v) => !ehEstorno(v));
+  const vendas = soEstornos ? estornos : todasVendas;
+  const somar = (lista) => lista.reduce((soma, v) => soma + Number(v.valor || 0), 0);
 
   const buscar = () => setConsulta((c) => ({ ...periodo, versao: c.versao + 1 }));
 
@@ -1341,15 +1347,42 @@ function ExtratoVendas({ maquina, verValores, podeDevolver, isAdmin }) {
       <ErroCarregamento erro={erro} onTentarDeNovo={recarregar} />
       {loading ? (
         <LoadingSpinner message="Consultando o painel..." />
-      ) : vendas.length === 0 ? (
+      ) : todasVendas.length === 0 ? (
         <p className="text-sm text-gray-500">Nenhuma venda encontrada neste período.</p>
       ) : (
         <>
-          <p className="mb-2 text-xs text-gray-500">
-            {vendas.length} venda{vendas.length === 1 ? "" : "s"}
-            {verValores &&
-              ` · ${formatarMoeda(vendas.filter((v) => !v.devolvido).reduce((soma, v) => soma + Number(v.valor || 0), 0))}`}
-          </p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-gray-500">
+              {aprovadas.length} venda{aprovadas.length === 1 ? "" : "s"}
+              {verValores && ` · ${formatarMoeda(somar(aprovadas))}`}
+              {estornos.length > 0 && (
+                <span className="font-semibold text-red-600">
+                  {" "}
+                  · {estornos.length} estornada{estornos.length === 1 ? "" : "s"}
+                  {verValores && ` (${formatarMoeda(somar(estornos))})`}
+                </span>
+              )}
+            </p>
+            {estornos.length > 0 && (
+              <div className="flex rounded-lg border bg-gray-50 p-0.5 text-xs font-semibold">
+                {[
+                  [false, "Todas"],
+                  [true, "↩️ Só estornadas"],
+                ].map(([valor, rotulo]) => (
+                  <button
+                    key={rotulo}
+                    type="button"
+                    onClick={() => setSoEstornos(valor)}
+                    className={`rounded-md px-2 py-1 ${
+                      soEstornos === valor ? "bg-white text-gray-900 shadow" : "text-gray-500"
+                    }`}
+                  >
+                    {rotulo}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="max-h-80 overflow-y-auto rounded-lg border">
             <table className="min-w-full text-sm">
               <thead className="sticky top-0 bg-gray-50">
@@ -1363,16 +1396,22 @@ function ExtratoVendas({ maquina, verValores, podeDevolver, isAdmin }) {
               </thead>
               <tbody>
                 {vendas.map((v, i) => (
-                  <tr key={v.idwebhook || i} className={`border-b ${v.devolvido ? "bg-gray-50 text-gray-400" : ""}`}>
+                  <tr key={v.idwebhook || i} className={`border-b ${ehEstorno(v) ? "bg-red-50/60 text-gray-500" : ""}`}>
                     <td className="whitespace-nowrap px-3 py-2">{formatarDataHora(v.data)}</td>
                     <td className="px-3 py-2">{v.tipo}</td>
-                    <td className="px-3 py-2 text-xs">{v.status}</td>
+                    <td className={`px-3 py-2 text-xs ${ehEstorno(v) ? "font-semibold text-red-700" : ""}`}>{v.status}</td>
                     {verValores && (
-                      <td className="whitespace-nowrap px-3 py-2 text-right font-semibold">{formatarMoeda(v.valor)}</td>
+                      <td
+                        className={`whitespace-nowrap px-3 py-2 text-right font-semibold ${
+                          ehEstorno(v) ? "text-red-400 line-through" : ""
+                        }`}
+                      >
+                        {formatarMoeda(v.valor)}
+                      </td>
                     )}
                     <td className="whitespace-nowrap px-3 py-2 text-right">
-                      {v.devolvido ? (
-                        <Pill className="border-gray-300 bg-gray-100 text-gray-600">Devolvido</Pill>
+                      {ehEstorno(v) ? (
+                        <Pill className="border-red-200 bg-red-50 text-red-700">↩️ Estornado</Pill>
                       ) : podeDevolver && v.podeDevolver ? (
                         <button
                           type="button"
