@@ -202,15 +202,19 @@ export function CreditosRemotos() {
   // Busca sem diferenciar maiúsculas nem acentos
   const normalizar = (texto) =>
     (texto || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const termoBusca = normalizar(buscaLoja.trim());
-  const lojasFiltradas = termoBusca
-    ? lojasMachinePay.filter((loja) => normalizar(loja.nome).includes(termoBusca))
+  // Cada palavra digitada precisa aparecer em qualquer parte do texto, em qualquer ordem
+  const combinaBusca = (texto, busca) => {
+    const palavras = normalizar(busca).split(/\s+/).filter(Boolean);
+    const alvo = normalizar(texto);
+    return palavras.every((p) => alvo.includes(p));
+  };
+  const lojasFiltradas = buscaLoja.trim()
+    ? lojasMachinePay.filter((loja) => combinaBusca(loja.nome, buscaLoja))
     : lojasMachinePay;
 
   // Busca de vouchers pelo nome (descrição)
-  const termoVoucher = normalizar(buscaVoucher.trim());
-  const linksFiltrados = termoVoucher
-    ? links.filter((link) => normalizar(link.descricao).includes(termoVoucher))
+  const linksFiltrados = buscaVoucher.trim()
+    ? links.filter((link) => combinaBusca(link.descricao, buscaVoucher))
     : links;
 
   const carregar = async () => {
@@ -666,7 +670,7 @@ export function CreditosRemotos() {
                   value={buscaVoucher}
                   onChange={(e) => setBuscaVoucher(e.target.value)}
                 />
-                {termoVoucher && (
+                {buscaVoucher.trim() && (
                   <p className="mt-2 text-xs text-gray-500">
                     {linksFiltrados.length} de {links.length} voucher
                     {links.length === 1 ? "" : "s"}
