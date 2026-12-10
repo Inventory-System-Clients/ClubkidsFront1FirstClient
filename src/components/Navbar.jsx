@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import api from "../services/api";
 import { DevolucaoModal } from "./DevolucaoModal";
 import { CATALOGO_ABAS } from "../utils/permissoes";
+import { PontoNavbar } from "./PontoNavbar";
 
 export function Navbar() {
   const { usuario, logout, pode, temPermissoesPersonalizadas } = useAuth();
@@ -87,19 +88,22 @@ export function Navbar() {
       links.push({ to: "/usuarios", label: "👥 Usuários" });
       // Vouchers: só ADMIN (funcionário nunca vê; rota e API também são só ADMIN)
       links.push({ to: "/creditos-remotos", label: "🎟️ Vouchers" });
+      links.push({ to: "/controle-ponto", label: "⏱️ Controle de Ponto" });
     }
     return links;
   };
 
   // Usuário com acessos personalizados: só as abas liberadas pelo ADMIN
-  const links = (
-    temPermissoesPersonalizadas
+  const links = [
+    // Quem bate ponto tem a tela própria (além do botão no topo)
+    ...(usuario?.batePonto ? [{ to: "/bater-ponto", label: "⏱️ Bater ponto" }] : []),
+    ...(temPermissoesPersonalizadas
       ? CATALOGO_ABAS.filter((aba) => pode(aba.chave)).map((aba) => ({
           to: aba.rota,
           label: aba.label,
         }))
-      : linksPorRole()
-  ).flatMap((link) =>
+      : linksPorRole()),
+  ].flatMap((link) =>
     // Páginas de análise da Machine Pay: mesma permissão da aba, logo abaixo dela
     link.to === "/machine-pay"
       ? [
@@ -114,7 +118,9 @@ export function Navbar() {
     ? "Administrador"
     : usuario?.role === "FINANCEIRO"
       ? "Financeiro"
-      : "Funcionário";
+      : usuario?.role === "PONTO"
+        ? "Só ponto"
+        : "Funcionário";
 
   return (
     <nav
@@ -173,6 +179,12 @@ export function Navbar() {
                 }}
               />
             </Link>
+          </div>
+
+          {/* Ponto de quem bate ponto e usa o resto do sistema (o perfil
+              PONTO tem a tela própria) */}
+          <div className="flex min-w-0 flex-1 justify-center">
+            {usuario?.batePonto && usuario?.role !== "PONTO" && <PontoNavbar />}
           </div>
 
           {/* User Info e Logout */}

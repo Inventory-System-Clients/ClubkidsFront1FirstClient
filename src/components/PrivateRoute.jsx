@@ -4,11 +4,13 @@ import { rotaInicial } from "../utils/permissoes";
 
 // `permissao`: chave do catálogo (utils/permissoes.js). Usuários com acessos
 // personalizados são avaliados por ela; os demais seguem adminOnly/allowedRoles.
+// `paginaDePonto`: a tela de bater ponto (perfil PONTO e quem tem "Bate ponto").
 export function PrivateRoute({
   children,
   adminOnly = false,
   allowedRoles = null,
   permissao = null,
+  paginaDePonto = false,
 }) {
   const { signed, loading, isAdmin, usuario, pode } = useAuth();
 
@@ -22,6 +24,14 @@ export function PrivateRoute({
 
   if (!signed) {
     return <Navigate to="/login" />;
+  }
+
+  // Perfil PONTO só tem a tela de bater ponto
+  if (paginaDePonto) {
+    return usuario?.role === "PONTO" || usuario?.batePonto ? children : <Navigate to="/" replace />;
+  }
+  if (usuario?.role === "PONTO") {
+    return <Navigate to="/bater-ponto" replace />;
   }
 
   let permitido = true;
@@ -44,8 +54,9 @@ export function PrivateRoute({
 // Para rotas que não exigem login: só barra usuários com acessos
 // personalizados que não tenham a permissão.
 export function BloqueioPersonalizado({ children, permissao }) {
-  const { loading, pode, temPermissoesPersonalizadas } = useAuth();
+  const { loading, pode, temPermissoesPersonalizadas, usuario } = useAuth();
   if (loading) return null;
+  if (usuario?.role === "PONTO") return <Navigate to="/bater-ponto" replace />;
   if (temPermissoesPersonalizadas && !pode(permissao)) {
     const inicio = rotaInicial(pode);
     return inicio ? <Navigate to={inicio} replace /> : <SemAcesso />;

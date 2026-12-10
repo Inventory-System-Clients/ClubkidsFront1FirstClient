@@ -108,6 +108,9 @@ export const CATALOGO_ABAS = [
   { chave: "alertasEstoque", label: "🚨 Alertas de Estoque", rota: "/alertas-estoque" },
   { chave: "relatorios", label: "📄 Relatórios", rota: "/relatorios" },
   { chave: "veiculos", label: "🚗 Veículos", rota: "/veiculos" },
+  // Acompanhar e ajustar o ponto de todos (quem bate o próprio ponto é
+  // definido no cadastro: "Bate ponto" ou perfil "Só ponto")
+  { chave: "ponto", label: "⏱️ Controle de Ponto", rota: "/controle-ponto" },
 ];
 
 // Ponto de partida ao ativar a personalização (equivale ao acesso padrão do perfil)

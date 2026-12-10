@@ -44,6 +44,8 @@ const HorariosPico = lazy(() => comRecarga(() => import("./pages/HorariosPico"))
 const RankingMaquinas = lazy(() => comRecarga(() => import("./pages/RankingMaquinas")).then(m => ({ default: m.RankingMaquinas })));
 const StyleGuide = lazy(() => comRecarga(() => import("./pages/StyleGuide")).then(m => ({ default: m.StyleGuide })));
 const CreditosRemotos = lazy(() => comRecarga(() => import("./pages/CreditosRemotos")).then(m => ({ default: m.CreditosRemotos })));
+const BaterPonto = lazy(() => comRecarga(() => import("./pages/BaterPonto")).then(m => ({ default: m.BaterPonto })));
+const ControlePonto = lazy(() => comRecarga(() => import("./pages/ControlePonto")).then(m => ({ default: m.ControlePonto })));
 const CreditoRemotoPublico = lazy(() => comRecarga(() => import("./pages/CreditoRemotoPublico")).then(m => ({ default: m.CreditoRemotoPublico })));
 
 function AppRoutes() {
@@ -317,6 +319,25 @@ function AppRoutes() {
             element={
               <PrivateRoute permissao="manutencoes">
                 <Manutencoes />
+              </PrivateRoute>
+            }
+          />
+
+          {/* Ponto: quem bate ponto usa a tela própria; o controle é do admin
+              (ou de quem tem a permissão "Controle de Ponto") */}
+          <Route
+            path="/bater-ponto"
+            element={
+              <PrivateRoute paginaDePonto>
+                <BaterPonto />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/controle-ponto"
+            element={
+              <PrivateRoute permissao="ponto" adminOnly>
+                <ControlePonto />
               </PrivateRoute>
             }
           />

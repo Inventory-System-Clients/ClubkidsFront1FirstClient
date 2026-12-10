@@ -103,6 +103,8 @@ export function Usuarios() {
                 <option value="">Todos</option>
                 <option value="ADMIN">Administrador</option>
                 <option value="FUNCIONARIO">Funcionário</option>
+                <option value="FINANCEIRO">Financeiro</option>
+                <option value="PONTO">Só ponto</option>
               </select>
             </div>
 
@@ -177,8 +179,18 @@ export function Usuarios() {
                           ? "Admin"
                           : usuario.role === "FINANCEIRO"
                           ? "Financeiro"
+                          : usuario.role === "PONTO"
+                          ? "Só ponto"
                           : "Funcionário"}
                       </span>
+                      {usuario.batePonto && usuario.role !== "PONTO" && (
+                        <span
+                          className="ml-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"
+                          title="Bate ponto pelo sistema"
+                        >
+                          ⏱️ Ponto
+                        </span>
+                      )}
                       {usuario.role !== "ADMIN" && Array.isArray(usuario.permissoes) && (
                         <span
                           className="ml-2 px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800"
@@ -194,6 +206,8 @@ export function Usuarios() {
                     <td className="px-6 py-4 text-sm text-gray-600">
                       {usuario.role === "ADMIN" ? (
                         <span className="text-gray-400 italic">Todas</span>
+                      ) : usuario.role === "PONTO" ? (
+                        <span className="text-gray-400 italic">-</span>
                       ) : usuario.permissoesLojas?.length > 0 ? (
                         <span>{usuario.permissoesLojas.length} loja(s)</span>
                       ) : (

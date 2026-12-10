@@ -43,6 +43,8 @@ export function AuthProvider({ children }) {
           role: res.data.role,
           telefone: res.data.telefone,
           permissoes: res.data.permissoes ?? null,
+          // O admin pode ter ligado o ponto depois do login
+          batePonto: Boolean(res.data.batePonto),
         };
         localStorage.setItem("usuario", JSON.stringify(atualizado));
         setUsuario(atualizado);

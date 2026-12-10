@@ -8,6 +8,8 @@ import {
   ACESSO_TODAS_LOJAS,
   chavesFilhas,
 } from "../utils/permissoes";
+import { JornadaPonto } from "./usuarios/JornadaPonto";
+import { JORNADA_PADRAO, calcularJornada, horaParaMinutos, minutosParaHora } from "../utils/ponto";
 
 export function UsuarioForm() {
   const { id } = useParams();
@@ -25,6 +27,8 @@ export function UsuarioForm() {
     // false = acesso padrão do perfil; true = só o que estiver em `permissoes`
     personalizado: false,
     permissoes: [],
+    // Jornada do ponto (perfil PONTO ou "Bate ponto" ligado)
+    ...JORNADA_PADRAO,
   });
 
   const [lojas, setLojas] = useState([]);
@@ -63,6 +67,19 @@ export function UsuarioForm() {
         lojasPermitidas: usuario.permissoesLojas?.map((p) => p.lojaId) || [],
         personalizado: Array.isArray(usuario.permissoes),
         permissoes: Array.isArray(usuario.permissoes) ? usuario.permissoes : [],
+        almocoMinutos: usuario.almocoMinutos ?? 60,
+        diasTrabalho: usuario.diasTrabalho || JORNADA_PADRAO.diasTrabalho,
+        horarioEntrada: usuario.horarioEntrada || JORNADA_PADRAO.horarioEntrada,
+        // Cadastro sem saída: entrada + horas por dia + almoço
+        horarioSaida:
+          usuario.horarioSaida ||
+          minutosParaHora(
+            horaParaMinutos(usuario.horarioEntrada || JORNADA_PADRAO.horarioEntrada) +
+              (usuario.jornadaDiariaMinutos ?? 480) +
+              (usuario.almocoMinutos ?? 60),
+          ),
+        batePonto: Boolean(usuario.batePonto),
+        salario: usuario.salario ?? "",
       });
     } catch (error) {
       setError("Erro ao carregar usuário");
@@ -133,7 +150,9 @@ export function UsuarioForm() {
       ...(formData.permissoes.includes(ACESSO_TODAS_LOJAS) ? [ACESSO_TODAS_LOJAS] : []),
     ]);
 
-  const usaPersonalizadoAgora = formData.role !== "ADMIN" && formData.personalizado;
+  // Perfil PONTO só bate ponto: sem lojas nem abas
+  const soPonto = formData.role === "PONTO";
+  const usaPersonalizadoAgora = formData.role !== "ADMIN" && !soPonto && formData.personalizado;
   const todasLojas = formData.permissoes.includes(ACESSO_TODAS_LOJAS);
 
   const handleSubmit = async (e) => {
@@ -161,7 +180,7 @@ export function UsuarioForm() {
     }
 
     const usaPersonalizado =
-      formData.role !== "ADMIN" && formData.personalizado;
+      formData.role !== "ADMIN" && !soPonto && formData.personalizado;
 
     if (
       usaPersonalizado &&
@@ -169,6 +188,23 @@ export function UsuarioForm() {
     ) {
       setError("Selecione pelo menos uma aba para o usuário");
       return;
+    }
+
+    const ehPonto = soPonto || formData.batePonto;
+    if (ehPonto) {
+      const jornada = calcularJornada(formData.horarioEntrada, formData.horarioSaida, formData.almocoMinutos);
+      if (!formData.horarioEntrada || !formData.horarioSaida) {
+        setError("Informe o horário de entrada e de saída");
+        return;
+      }
+      if (jornada < 60 || jornada > 720) {
+        setError("Entre a entrada e a saída (tirando o almoço) precisa dar entre 1h e 12h");
+        return;
+      }
+      if (!formData.diasTrabalho.length) {
+        setError("Marque pelo menos um dia de trabalho");
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -183,6 +219,17 @@ export function UsuarioForm() {
           formData.role === "FUNCIONARIO" || usaPersonalizado ? formData.lojasPermitidas : [],
         // null = volta ao acesso padrão do perfil
         permissoes: usaPersonalizado ? formData.permissoes : null,
+        batePonto: Boolean(formData.batePonto),
+        ...(ehPonto
+          ? {
+              jornadaDiariaMinutos: calcularJornada(formData.horarioEntrada, formData.horarioSaida, formData.almocoMinutos),
+              almocoMinutos: Number(formData.almocoMinutos) || 0,
+              diasTrabalho: formData.diasTrabalho,
+              horarioEntrada: formData.horarioEntrada,
+              horarioSaida: formData.horarioSaida,
+              salario: formData.salario,
+            }
+          : {}),
       };
 
       // Só incluir senha se foi preenchida
@@ -353,19 +400,47 @@ export function UsuarioForm() {
                   <option value="FUNCIONARIO">Funcionário</option>
                   <option value="FINANCEIRO">Financeiro</option>
                   <option value="ADMIN">Administrador</option>
+                  <option value="PONTO">Só ponto</option>
                 </select>
                 <p className="mt-2 text-sm text-gray-500">
                   {formData.role === "ADMIN"
                     ? "Administradores têm acesso total ao sistema"
                     : formData.role === "FINANCEIRO"
                     ? "Financeiro tem acesso apenas à aba de gestão financeira"
+                    : soPonto
+                    ? "Só bate o ponto pelo celular: não vê mais nada do sistema"
                     : "Funcionários têm acesso limitado às lojas autorizadas"}
                 </p>
               </div>
             </div>
 
+            {/* Ponto: qualquer perfil pode bater (o perfil PONTO sempre bate) */}
+            {!soPonto && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-300 p-4 hover:bg-gray-50">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.batePonto)}
+                  onChange={(e) => setFormData((atual) => ({ ...atual, batePonto: e.target.checked }))}
+                  className="mt-1 h-5 w-5 rounded border-gray-300 text-primary focus:ring-primary"
+                />
+                <span>
+                  <span className="block font-semibold text-gray-900">⏱️ Bate ponto</span>
+                  <span className="block text-sm text-gray-500">
+                    Ganha o botão “Bater ponto” no menu e aparece no controle de ponto. Faltas só contam a partir do dia em que
+                    for ligado.
+                  </span>
+                </span>
+              </label>
+            )}
+            {(soPonto || formData.batePonto) && (
+              <JornadaPonto
+                valor={formData}
+                aoMudar={(mudancas) => setFormData((atual) => ({ ...atual, ...mudancas }))}
+              />
+            )}
+
             {/* Lojas Permitidas (funcionários e usuários personalizados) */}
-            {(formData.role === "FUNCIONARIO" || usaPersonalizadoAgora) && (
+            {!soPonto && (formData.role === "FUNCIONARIO" || usaPersonalizadoAgora) && (
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 mb-4">
                   Lojas Autorizadas
@@ -435,7 +510,7 @@ export function UsuarioForm() {
             )}
 
             {/* Abas e funcionalidades (ADMIN sempre tem acesso total) */}
-            {formData.role !== "ADMIN" && (
+            {formData.role !== "ADMIN" && !soPonto && (
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 mb-4">
                   Abas e Funcionalidades
